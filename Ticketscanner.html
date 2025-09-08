@@ -231,9 +231,9 @@
       // 75% gültig, 25% Fehler
       const isValid = Math.random() < 0.75;
       if (isValid) {
-        setStatus('valid', 'Ticket ist GÜLTIG ✔️', decodedText);
+        setStatus('valid', 'Ticket ist GÜLTIG ✔️', Math.random());
       } else {
-        setStatus('error', 'Ticket UNGÜLTIG oder bereits verwendet ❌', decodedText);
+        setStatus('error', 'Ticket UNGÜLTIG oder bereits verwendet ❌', Math.random());
       }
     }
 
@@ -273,3 +273,4 @@
   </script>
 </body>
 </html>
+
