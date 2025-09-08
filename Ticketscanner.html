@@ -1,277 +1,107 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Ticket-Scanner (Demo 75% gültig / 25% fehlerhaft)</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ticket-Scanner (Barcodes)</title>
   <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #0b0c0f;
-      --fg: #111827;
-      --text: #111827;
-      --muted: #6b7280;
-      --green: #16a34a;
-      --red: #dc2626;
-      --ring: rgba(59,130,246,.35);
-    }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#0b0c0f; --fg:#111827; --text:#e5e7eb; --muted:#9ca3af; }
-      body { background:#0b0c0f; color:#e5e7eb; }
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
-      line-height: 1.4;
-      background: #f8fafc;
-      color: var(--text);
-    }
-    header {
-      padding: 16px 20px;
-      position: sticky; top: 0; z-index: 50;
-      backdrop-filter: saturate(180%) blur(8px);
-      background: rgba(248, 250, 252, 0.8);
-      border-bottom: 1px solid rgba(0,0,0,.05);
-    }
-    h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-    main { padding: 16px; max-width: 720px; margin: 0 auto; }
-
-    .card {
-      background: white;
-      border-radius: 20px;
-      padding: 16px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.06);
-      border: 1px solid rgba(0,0,0,.06);
-    }
-
-    #reader {
-      width: 100%;
-      max-width: 560px;
-      margin: 0 auto;
-      border-radius: 16px;
-      overflow: hidden;
-      min-height: 320px;
-      background: #0f172a;
-      display: grid; place-items: center;
-      border: 1px solid rgba(0,0,0,.08);
-    }
-    .hint { font-size: .9rem; color: var(--muted); margin-top: 10px; }
-
-    .status {
-      margin-top: 16px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      font-weight: 600;
-      display: none;
-      align-items: center;
-      gap: 10px;
-      border: 1px solid rgba(0,0,0,.08);
-    }
-    .status.show { display: flex; }
-    .status.valid { background: rgba(22, 163, 74, 0.10); color: var(--green); }
-    .status.error { background: rgba(220, 38, 38, 0.10); color: var(--red); }
-
-    .code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      font-size: .9rem;
-      background: rgba(0,0,0,.05);
-      padding: 6px 8px; border-radius: 8px;
-      word-break: break-all;
-    }
-
-    .controls { margin-top: 16px; display: flex; gap: 10px; }
-
-    button {
-      appearance: none; border: 0; background: #111827; color: white;
-      padding: 12px 14px; border-radius: 12px; font-weight: 600; font-size: 1rem;
-      box-shadow: 0 8px 20px rgba(17,24,39,.25);
-    }
-    button.secondary { background: transparent; color: #111827; border: 1px solid rgba(0,0,0,.15); box-shadow: none; }
-    button:disabled { opacity: .6; box-shadow: none; }
-
-    footer { color: var(--muted); font-size: .85rem; margin-top: 18px; }
-    .cam-picker { margin-top: 10px; }
-    select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); }
+    body { font-family: sans-serif; margin:0; background:#f9fafb; }
+    header { padding: 1rem; background: #111827; color: white; }
+    main { padding: 1rem; max-width: 600px; margin: 0 auto; }
+    #scanner-container { width:100%; max-width:500px; margin:auto; border:1px solid #ddd; border-radius:12px; overflow:hidden; background:#000; }
+    video { width: 100%; height: auto; }
+    .status { margin-top:1rem; padding:1rem; border-radius:12px; font-weight:bold; display:none; }
+    .status.valid { background: #dcfce7; color:#166534; }
+    .status.error { background: #fee2e2; color:#b91c1c; }
+    button { margin-top:1rem; padding:0.75rem 1rem; border:none; border-radius:10px; font-weight:bold; }
   </style>
-  <!-- html5-qrcode von unpkg -->
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <!-- QuaggaJS von CDN -->
+  <script src="https://unpkg.com/@ericblade/quagga2/dist/quagga.js"></script>
 </head>
 <body>
   <header>
-    <h1>Ticket-Scanner (Demo): 75% gültig / 25% Fehler</h1>
+    <h1>Barcode-Ticket-Scanner (Demo)</h1>
   </header>
-
   <main>
-    <div class="card">
-      <div id="reader" role="region" aria-label="Kamera-QR-Scanner"></div>
-
-      <div class="cam-picker" id="cameraPicker" hidden>
-        <label for="cameraSelect" class="hint">Kamera wählen</label>
-        <select id="cameraSelect"></select>
-      </div>
-
-      <p class="hint">Tipp: Halte die Rückkamera über den QR‑Code des Tickets. Auf Mobilgeräten wird automatisch die Umgebungskamera genutzt.</p>
-
-      <div id="status" class="status" aria-live="polite"></div>
-
-      <div class="controls">
-        <button id="btnScanAgain" disabled>Neues Ticket scannen</button>
-        <button id="btnStop" class="secondary" disabled>Stop</button>
-      </div>
-
-      <footer>
-        Dieses Beispiel wertet Tickets zufällig aus (ohne Server). Nach jedem Scan wird mit 75% Wahrscheinlichkeit <strong>Gültig</strong> (grün) und mit 25% <strong>Fehler</strong> (rot) angezeigt.
-      </footer>
+    <div id="scanner-container">
+      <video autoplay muted playsinline></video>
     </div>
+
+    <div id="status" class="status"></div>
+
+    <button id="btnScanAgain" disabled>Neues Ticket scannen</button>
   </main>
 
   <script>
-    // --- Elemente ---
-    const readerEl = document.getElementById('reader');
-    const statusEl = document.getElementById('status');
-    const btnScanAgain = document.getElementById('btnScanAgain');
-    const btnStop = document.getElementById('btnStop');
-    const cameraPicker = document.getElementById('cameraPicker');
-    const cameraSelect = document.getElementById('cameraSelect');
+    const statusEl = document.getElementById("status");
+    const btnScanAgain = document.getElementById("btnScanAgain");
 
-    // --- Scanner State ---
-    let html5QrCode = null;
-    let currentCameraId = null;
     let scanning = false;
 
-    function setStatus(type, text, details) {
-      statusEl.className = 'status show ' + (type || '');
-      const detailHtml = details ? `<div class="code" title="roher QR-Text">${escapeHtml(details)}</div>` : '';
-      statusEl.innerHTML = `${type === 'valid' ? '✅' : type === 'error' ? '⛔' : 'ℹ️'} <div>${text}</div> ${detailHtml}`;
+    function setStatus(type, text, code) {
+      statusEl.className = "status " + type;
+      statusEl.style.display = "block";
+      statusEl.textContent = text + (code ? " ("+code+")" : "");
     }
 
     function clearStatus() {
-      statusEl.className = 'status';
-      statusEl.innerHTML = '';
+      statusEl.style.display = "none";
     }
 
-    function enableControls(on) {
-      btnStop.disabled = !on;
-      btnScanAgain.disabled = on; // Nur aktiv wenn NICHT gescannt wird
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
-    }
-
-    async function listCameras() {
-      try {
-        const cams = await Html5Qrcode.getCameras();
-        if (cams && cams.length > 0) {
-          cameraSelect.innerHTML = '';
-          cams.forEach((c, idx) => {
-            const opt = document.createElement('option');
-            opt.value = c.id;
-            opt.textContent = c.label || `Kamera ${idx+1}`;
-            cameraSelect.appendChild(opt);
-          });
-          cameraPicker.hidden = cams.length < 2; // Auswahl nur zeigen, wenn es mehrere Kameras gibt
-          if (!currentCameraId) currentCameraId = cams[0].id;
-          cameraSelect.value = currentCameraId;
-        }
-      } catch (e) {
-        // Ignorieren; manche Browser geben ohne Freigabe keine Liste preis.
-      }
-    }
-
-    async function startScanner() {
+    function startScanner() {
       if (scanning) return;
-      clearStatus();
-      enableControls(true);
       scanning = true;
+      btnScanAgain.disabled = true;
+      clearStatus();
 
-      if (!html5QrCode) {
-        html5QrCode = new Html5Qrcode('reader', { verbose: false });
-      }
+      Quagga.init({
+        inputStream: {
+          type : "LiveStream",
+          target: document.querySelector("#scanner-container"),
+          constraints: {
+            facingMode: "environment"
+          }
+        },
+        decoder : {
+          readers : ["code_128_reader","ean_reader","ean_8_reader","upc_reader","upc_e_reader"]
+        }
+      }, function(err) {
+        if (err) {
+          console.error(err);
+          setStatus("error", "Scanner konnte nicht gestartet werden");
+          scanning = false;
+          return;
+        }
+        Quagga.start();
+      });
 
-      // Falls der Nutzer eine Kamera ausgewählt hat, nutze diese; sonst Umgebungskamera
-      const cameraConfig = currentCameraId ? { deviceId: { exact: currentCameraId } } : { facingMode: { exact: 'environment' } };
+      Quagga.onDetected(async result => {
+        const code = result.codeResult.code;
+        await stopScanner();
 
-      try {
-        await html5QrCode.start(
-          cameraConfig,
-          {
-            fps: 10,
-            qrbox: (viewfinderWidth, viewfinderHeight) => {
-              const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.7);
-              return { width: size, height: size };
-            },
-            aspectRatio: 1.0
-          },
-          onScanSuccess,
-          onScanFailure
-        );
-        await listCameras();
-      } catch (err) {
-        scanning = false;
-        enableControls(false);
-        setStatus('error', 'Kamera konnte nicht gestartet werden. Bitte Berechtigungen prüfen.', err?.message || String(err));
-      }
+        // Zufall: 75 % gültig, 25 % Fehler
+        if (Math.random() < 0.75) {
+          setStatus("valid", "Ticket ist GÜLTIG ✔️", code);
+        } else {
+          setStatus("error", "Ticket UNGÜLTIG ❌", code);
+        }
+      });
     }
 
     async function stopScanner() {
-      if (!html5QrCode || !scanning) return;
-      try {
-        await html5QrCode.stop();
-      } catch (e) { /* ignorieren */ }
+      if (!scanning) return;
+      Quagga.stop();
       scanning = false;
-      enableControls(false);
+      btnScanAgain.disabled = false;
     }
 
-    async function onScanSuccess(decodedText, decodedResult) {
-      // Einmaliger Treffer: sofort stoppen, damit wir das Ergebnis anzeigen können
-      await stopScanner();
-
-      // 75% gültig, 25% Fehler
-      const isValid = Math.random() < 0.75;
-      if (isValid) {
-        setStatus('valid', 'Ticket ist GÜLTIG ✔️', decodedText);
-      } else {
-        setStatus('error', 'Ticket UNGÜLTIG oder bereits verwendet ❌', decodedText);
-      }
-    }
-
-    function onScanFailure(errorMessage) {
-      // Optionale, leise Fehler während des Scan-Versuchs (z.B. kein QR im Bild). Hier nichts tun.
-    }
-
-    // UI Events
-    btnScanAgain.addEventListener('click', () => {
-      startScanner();
-    });
-    btnStop.addEventListener('click', () => {
-      stopScanner();
-      setStatus('', 'Scanner angehalten.');
-    });
-
-    cameraSelect.addEventListener('change', async (e) => {
-      const newId = e.target.value;
-      if (newId && newId !== currentCameraId) {
-        currentCameraId = newId;
-        if (scanning) {
-          await stopScanner();
-          startScanner();
-        }
-      }
-    });
-
-    // Autostart beim Laden (wenn möglich)
-    window.addEventListener('load', () => {
+    btnScanAgain.addEventListener("click", () => {
       startScanner();
     });
 
-    // Aufräumen bei Verlassen
-    window.addEventListener('beforeunload', () => {
-      stopScanner();
+    // Autostart beim Laden
+    window.addEventListener("load", () => {
+      startScanner();
     });
   </script>
 </body>
